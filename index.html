@@ -18,10 +18,13 @@
 <body>
     <header class="app-header">
         <div class="logo-area">
-            <h1>ViperVocs</h1>
+            <button id="logo-home" type="button" class="logo-btn" aria-label="Zum Lernpfad">
+                <h1>ViperVocs</h1>
+            </button>
+            <button id="btn-back-path" type="button" class="back-path-btn" hidden>← Pfad</button>
         </div>
         <div class="controls-area">
-            <select id="lesson-select" class="material-select">
+            <select id="lesson-select" class="material-select" aria-label="Thema oder Lernpfad wählen">
                 <!-- Options are generated dynamically by app.js -->
             </select>
             <select id="language-select" class="material-select">
@@ -36,16 +39,21 @@
         </div>
     </header>
 
-    <div class="progress-container">
+    <div id="active-lesson-banner" class="active-lesson-banner" hidden></div>
+
+    <div class="progress-container" hidden>
         <div class="progress-pill">
             <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
         </div>
         <div id="progress-text" class="progress-text"></div>
     </div>
 
-    <p id="start-hint" class="start-hint">👆 Wähle oben ein Thema, um zu starten.</p>
+    <p id="start-hint" class="start-hint" hidden>👆 Wähle oben ein Thema, um zu starten.</p>
 
-    <main class="game-board" id="game-board">
+    <!-- Lernpfad analog Duolingo (js/path.js) -->
+    <main id="path-view" class="path-view"></main>
+
+    <main class="game-board" id="game-board" hidden>
         <div class="column-left" id="col-left">
             <!-- Cards will be injected here via JS -->
         </div>
@@ -77,8 +85,9 @@
                 <p>📅 Heute noch fällig: <span id="stat-due">0</span></p>
             </div>
             <div class="modal-actions">
+                <button id="btn-next-path" class="btn-primary" hidden>Nächste Lektion →</button>
                 <button id="btn-replay" class="btn-primary">Nochmal</button>
-                <button id="btn-menu" class="btn-secondary">Anderes Thema</button>
+                <button id="btn-path" class="btn-secondary">Zum Pfad</button>
             </div>
         </div>
     </dialog>
@@ -118,6 +127,8 @@
     <script src="js/game.js"></script>
     <script src="js/course-data.js"></script>
     <script src="js/course.js"></script>
+    <script src="js/path-data.js"></script>
+    <script src="js/path.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>

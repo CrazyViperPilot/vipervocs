@@ -46,14 +46,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const languageSelect = document.getElementById("language-select");
   languageSelect.hidden = languageSelect.options.length < 2; // only Polish for now
 
-  // Placeholder: on start the user picks a topic first, nothing starts automatically.
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "Thema wählen …";
-  placeholder.disabled = true;
-  lessonSelect.appendChild(placeholder);
+  // First entry: Learning Path (default home view), then Quick Round, then all lessons.
+  if (typeof PATH_VALUE !== "undefined") {
+    const pathOpt = document.createElement("option");
+    pathOpt.value = PATH_VALUE;
+    pathOpt.textContent = "🗺️ Lernpfad";
+    lessonSelect.appendChild(pathOpt);
+  }
 
-  // First entry: quick round across all lessons (due + new words), then every lesson.
   const quick = document.createElement("option");
   quick.value = QUICK_ROUND;
   quick.textContent = "⚡ Schnellrunde (fällige Wörter)";
@@ -78,12 +78,32 @@ document.addEventListener("DOMContentLoaded", () => {
     addGroup("🃏 Vokabeln & Regeln", Object.entries(lessons).map(([key, data]) => [key, data.labelDe]));
   }
 
-  lessonSelect.value = "";
   const startHint = document.getElementById("start-hint");
+  const btnBackPath = document.getElementById("btn-back-path");
+  const logoHome = document.getElementById("logo-home");
+
+  function openHomePath() {
+    if (window.learningPathApp) {
+      window.learningPathApp.openPath({ scrollToCurrent: false, autoSection: false });
+    }
+  }
+
+  if (btnBackPath) {
+    btnBackPath.addEventListener("click", () => {
+      if (window.learningPathApp) window.learningPathApp.openPath({ scrollToCurrent: true });
+    });
+  }
+  if (logoHome) {
+    logoHome.addEventListener("click", openHomePath);
+  }
 
   function startCurrentLesson() {
     if (!lessonSelect.value) return;
+    if (typeof PATH_VALUE !== "undefined" && lessonSelect.value === PATH_VALUE) {
+      return openHomePath();
+    }
     if (startHint) startHint.hidden = true;
+    if (window.learningPathApp) window.learningPathApp.setActiveNodeId(null);
     if (lessonSelect.value.startsWith(COURSE_PREFIX)) {
       window.startCourse(lessonSelect.value.slice(COURSE_PREFIX.length));
     } else {
@@ -97,6 +117,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   languageSelect.addEventListener("change", startCurrentLesson);
 
+  // Start directly on the learning path.
+  if (window.learningPathApp) {
+    window.learningPathApp.openPath({ autoSection: true });
+  }
+
   // --- Collapsible grammar rules ---
   const rulesToggle = document.getElementById("rules-toggle");
   const rulesBody = document.getElementById("rules-body");
@@ -108,20 +133,38 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  const btnNextPath = document.getElementById("btn-next-path");
   const btnReplay = document.getElementById("btn-replay");
-  const btnMenu = document.getElementById("btn-menu");
+  const btnPath = document.getElementById("btn-path");
   const modal = document.getElementById("completion-modal");
+
+  if (btnNextPath) {
+    btnNextPath.addEventListener("click", () => {
+      modal.close();
+      const nextId = btnNextPath.dataset.nodeId;
+      if (nextId && window.learningPathApp) {
+        window.learningPathApp.startNode(nextId);
+      }
+    });
+  }
 
   btnReplay.addEventListener("click", () => {
     modal.close();
-    startCurrentLesson();
+    if (typeof window.replayCurrentGame === "function") {
+      window.replayCurrentGame();
+    } else {
+      startCurrentLesson();
+    }
   });
 
-  btnMenu.addEventListener("click", () => {
-    modal.close();
-    lessonSelect.focus();
-    try { lessonSelect.showPicker(); } catch (e) { /* not supported: focus is enough */ }
-  });
+  if (btnPath) {
+    btnPath.addEventListener("click", () => {
+      modal.close();
+      if (window.learningPathApp) {
+        window.learningPathApp.openPath({ scrollToCurrent: true, autoSection: true });
+      }
+    });
+  }
 
   // --- Lernstand ---
   const statsModal = document.getElementById("stats-modal");
@@ -187,14 +230,19 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       await vocabStats.importFile(file);
       renderStats();
+      const pv = document.getElementById("path-view");
+      if (pv && !pv.hidden && window.learningPathApp) window.learningPathApp.render();
     } catch (e) {
       document.getElementById("stats-weakest").textContent = `Import fehlgeschlagen: ${e.message}`;
     }
     statsImport.value = "";
   });
 
-  // Sync stats in the background; the game starts once a topic is picked.
-  vocabStats.sync();
+  // Sync stats in the background and refresh the learning path if visible.
+  vocabStats.sync().then(() => {
+    const pv = document.getElementById("path-view");
+    if (pv && !pv.hidden && window.learningPathApp) window.learningPathApp.render();
+  });
 
   // Send what is still pending when the app goes to the background.
   document.addEventListener("visibilitychange", () => {

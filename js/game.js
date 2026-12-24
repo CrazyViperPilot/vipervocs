@@ -4,6 +4,11 @@ const BOARD_SIZE = 5;
 const RETRY_GAP = 2; // a missed pair comes back after this many new pairs
 
 const gameState = {
+  lessonKey: null,
+  targetLang: "pl",
+  slice: null,
+  pathNodeId: null,
+  title: null,
   queue: [],          // pairs still to come
   left: [],           // pair per left slot (null = empty)
   right: [],          // pair per right slot
@@ -38,26 +43,34 @@ function allPairs() {
   return allPairsCache || (allPairsCache = vocabSrs.collectPairs(lessons));
 }
 
-function buildPool(lessonKey, targetLang) {
+function buildPool(lessonKey, targetLang, slice = null) {
   if (lessonKey === QUICK_ROUND) {
     return vocabSrs.pick(allPairs(), vocabStats.load().words, QUICK_ROUND_SIZE, { distinct: true })
       .map(p => makePair(p.de, p.pl));
   }
   const lessonData = lessons[lessonKey];
   if (!lessonData) return null;
-  return shuffle(lessonData.pairs.map(p => makePair(p.de, p[targetLang])));
+  const rawPairs = slice ? lessonData.pairs.slice(slice[0], slice[1]) : lessonData.pairs;
+  return shuffle(rawPairs.map(p => makePair(p.de, p[targetLang])));
 }
 
 // Initialize the Game
-function initGame(lessonKey = QUICK_ROUND, targetLang = "pl") {
-  const pool = buildPool(lessonKey, targetLang);
+function initGame(lessonKey = QUICK_ROUND, targetLang = "pl", opts = {}) {
+  const slice = opts.slice || null;
+  const pool = buildPool(lessonKey, targetLang, slice);
   if (!pool) return;
 
-  // Leave the grammar course view, show the matching board.
+  // Leave the learning path and grammar course views, show the matching board.
+  if (window.learningPathApp) window.learningPathApp.hidePath();
   const courseView = document.getElementById("course");
   if (courseView) courseView.hidden = true;
   document.getElementById("game-board").hidden = false;
 
+  gameState.lessonKey = lessonKey;
+  gameState.targetLang = targetLang;
+  gameState.slice = slice;
+  gameState.pathNodeId = opts.pathNodeId || null;
+  gameState.title = opts.title || (lessonKey === QUICK_ROUND ? "⚡ Schnellrunde" : (lessons[lessonKey] && lessons[lessonKey].labelDe) || "");
   gameState.queue = pool;
   gameState.missed = new Set();
   gameState.recorded = new Set();
@@ -67,6 +80,13 @@ function initGame(lessonKey = QUICK_ROUND, targetLang = "pl") {
   gameState.startTime = Date.now();
   gameState.selectedLeft = null;
   gameState.selectedRight = null;
+
+  const banner = document.getElementById("active-lesson-banner");
+  if (banner) {
+    const node = gameState.pathNodeId && window.learningPathApp ? window.learningPathApp.getNode(gameState.pathNodeId) : null;
+    banner.textContent = node ? `Einheit ${node.unitNumber} · ${gameState.title}` : gameState.title;
+    banner.hidden = !gameState.title;
+  }
 
   const board = gameState.queue.splice(0, BOARD_SIZE);
   gameState.left = shuffle([...board]);
@@ -292,6 +312,14 @@ function formatTime(ms) {
 }
 
 function showCompletionScreen() {
+  if (window.learningPathApp) {
+    if (gameState.pathNodeId) {
+      window.learningPathApp.markNodeDone(gameState.pathNodeId, { errors: gameState.errorCount });
+    } else if (gameState.lessonKey && gameState.lessonKey !== QUICK_ROUND) {
+      window.learningPathApp.markVocabLessonDone(gameState.lessonKey, { errors: gameState.errorCount });
+    }
+  }
+
   const modal = document.getElementById("completion-modal");
   document.getElementById("stat-pairs").textContent = gameState.totalPairs;
   document.getElementById("stat-errors").textContent = gameState.errorCount;
@@ -302,10 +330,33 @@ function showCompletionScreen() {
   const due = vocabStats.summary(allPairs().length).dueToday;
   document.getElementById("stat-due").textContent = due;
 
+  const nextBtn = document.getElementById("btn-next-path");
+  const replayBtn = document.getElementById("btn-replay");
+  const nextNode = gameState.pathNodeId && window.learningPathApp
+    ? window.learningPathApp.getNextNode(gameState.pathNodeId)
+    : null;
+  if (nextBtn) {
+    nextBtn.hidden = !nextNode;
+    if (nextNode) nextBtn.dataset.nodeId = nextNode.id;
+  }
+  if (replayBtn) {
+    replayBtn.className = nextNode ? "btn-secondary" : "btn-primary";
+  }
+
   modal.showModal();
+}
+
+function replayCurrentGame() {
+  if (!gameState.lessonKey) return;
+  initGame(gameState.lessonKey, gameState.targetLang, {
+    slice: gameState.slice,
+    pathNodeId: gameState.pathNodeId,
+    title: gameState.title,
+  });
 }
 
 // Expose init
 window.initGame = initGame;
+window.replayCurrentGame = replayCurrentGame;
 window.QUICK_ROUND = QUICK_ROUND;
 window.allVocabPairs = allPairs;

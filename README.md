@@ -5,7 +5,8 @@ Läuft als PWA im Browser (auch offline) und als `/vocs`-Skill in Claude.
 
 ## Web-App
 
-- **⚡ Schnellrunde** (Standard): 10 Paare über alle Lektionen. Zuerst die heute fälligen Wörter, dann ein paar neue aus den nächsten Lektionen.
+- **🗺️ Lernpfad** (Standard): Geführter Pfad analog Duolingo in 5 Abschnitten (A1–B1), 25 Einheiten und 162 mundgerechten Lektionen durch den gesamten Inhalt (alle 122 Vokabel-Themen inkl. aufgeteilter Großlektionen + alle 22 Grammatik-Kurs-Lektionen). Fortschritt wird im Browser gespeichert, bereits gekonnte Lektionen lassen sich direkt abhaken.
+- **⚡ Schnellrunde**: 10 Paare über alle Lektionen. Zuerst die heute fälligen Wörter, dann ein paar neue aus den nächsten Lektionen.
 - **Lektionen**: 100+ Themen, teils mit Grammatik-Regeln unter den Karten.
 - **📘 Grammatik-Kurs**: 22 Lektionen in kleinen Schritten – *Verstehen* (eine Regel mit Beispielen), *Üben* (Form wählen oder eintippen, mit Leiste für ą ę ł …) und *Anwenden* (Satz aus Bausteinen bauen). Nach jeder Antwort kommt eine kurze Begründung, falsche Aufgaben kommen am Ende der Lektion wieder. Abgeschlossene Lektionen bekommen ein ✓ (gespeichert im Browser).
 - Matching-Spiel mit 5 Paaren. Gelöste Paare werden an Ort und Stelle ersetzt; falsch zugeordnete Wörter kommen 2 Paare später wieder und müssen fehlerfrei gelöst werden.
@@ -53,7 +54,9 @@ Für claude.ai auf dem Handy: `mobile-skill/vocs/SKILL.md`.
 | `js/vocabulary.js` | alle Lektionen (`lessons`) |
 | `js/course-data.js` | Grammatik-Kurs (`course`): Schritte learn / choose / type / build |
 | `js/course.js` | Ablauf des Grammatik-Kurses |
-| `scripts/check-course.mjs` | prüft Kurs und Vokabeln: `npm run check` |
+| `js/path-data.js` | Lernpfad (`learningPath`): 5 Abschnitte, 25 Einheiten, alle Lektionen |
+| `js/path.js` | Darstellung und Fortschritt des Lernpfads |
+| `scripts/check-course.mjs` | prüft Kurs, Vokabeln und Lernpfad-Abdeckung: `npm run check` |
 | `js/srs.js` | Leitner-Fächer, Wortauswahl, Statistik (Browser + Node) |
 | `js/stats.js` | Lernstand im Browser, Abgleich mit dem Server |
 | `js/game.js` | Matching-Spiel |

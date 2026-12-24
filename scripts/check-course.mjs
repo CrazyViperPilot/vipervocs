@@ -60,8 +60,73 @@ for (const [key, l] of Object.entries(lessons)) {
   if (!l.labelDe || !Array.isArray(l.pairs) || !l.pairs.length) fail(key, "Vokabel-Lektion unvollständig");
 }
 
+const learningPath = load("js/path-data.js", "learningPath");
+const seenIds = new Set();
+const seenCourse = new Set();
+const seenVocab = new Map();
+let pathNodes = 0;
+let pathUnits = 0;
+
+for (const sec of learningPath) {
+  if (!sec.id || !sec.title || !Array.isArray(sec.units) || !sec.units.length) {
+    fail(sec.id || "section", "Abschnitt unvollständig");
+    continue;
+  }
+  for (const unit of sec.units) {
+    pathUnits++;
+    if (!unit.id || !unit.title || !Array.isArray(unit.nodes) || !unit.nodes.length) {
+      fail(unit.id || "unit", "Einheit unvollständig");
+      continue;
+    }
+    for (const node of unit.nodes) {
+      pathNodes++;
+      if (!node.id || !node.title) fail(node.id || unit.id, "Knoten ohne id/title");
+      if (seenIds.has(node.id)) fail(node.id, "doppelte Knoten-ID");
+      seenIds.add(node.id);
+      if (node.kind === "course") {
+        if (!course[node.key]) fail(node.id, `unbekannte Kurs-Lektion „${node.key}“`);
+        if (seenCourse.has(node.key)) fail(node.id, `Kurs-Lektion „${node.key}“ doppelt im Pfad`);
+        seenCourse.add(node.key);
+      } else if (node.kind === "vocab") {
+        if (!lessons[node.key]) fail(node.id, `unbekannte Vokabel-Lektion „${node.key}“`);
+        if (!seenVocab.has(node.key)) seenVocab.set(node.key, []);
+        seenVocab.get(node.key).push({ id: node.id, slice: node.slice });
+      } else {
+        fail(node.id, `unbekannter Knotentyp „${node.kind}“`);
+      }
+    }
+  }
+}
+
+for (const key of Object.keys(course)) {
+  if (!seenCourse.has(key)) fail("path", `Kurs-Lektion „${key}“ fehlt im Lernpfad`);
+}
+for (const [key, lesson] of Object.entries(lessons)) {
+  const entries = seenVocab.get(key);
+  if (!entries) {
+    fail("path", `Vokabel-Lektion „${key}“ fehlt im Lernpfad`);
+    continue;
+  }
+  if (entries.length === 1 && entries[0].slice === null) continue;
+  const sliced = entries.filter(e => Array.isArray(e.slice) && e.slice.length === 2);
+  if (sliced.length !== entries.length) {
+    fail("path", `Vokabel-Lektion „${key}“ mischt volle und geteilte Knoten`);
+    continue;
+  }
+  sliced.sort((a, b) => a.slice[0] - b.slice[0]);
+  let pos = 0;
+  for (const { id, slice: [start, end] } of sliced) {
+    if (start !== pos || end <= start) fail(id, `Slice [${start}, ${end}] passt nicht an Position ${pos} für „${key}“`);
+    pos = end;
+  }
+  if (pos !== lesson.pairs.length) {
+    fail("path", `Slices für „${key}“ decken ${pos} statt ${lesson.pairs.length} Paare ab`);
+  }
+}
+
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);
 }
-console.log(`OK: ${Object.keys(course).length} Kurs-Lektionen, ${steps} Schritte; ${Object.keys(lessons).length} Vokabel-Lektionen`);
+console.log(`OK: ${Object.keys(course).length} Kurs-Lektionen, ${steps} Schritte; ${Object.keys(lessons).length} Vokabel-Lektionen; Pfad: ${learningPath.length} Abschnitte, ${pathUnits} Einheiten, ${pathNodes} Lektionen`);
+

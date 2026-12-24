@@ -43,22 +43,24 @@
 
   const say = text => { if (typeof speak === "function") speak(text); };
 
-  const state = { key: null, queue: [], total: 0, done: 0, exercises: 0, firstTry: 0, failed: new Set(), start: 0 };
+  const state = { key: null, pathNodeId: null, queue: [], total: 0, done: 0, exercises: 0, firstTry: 0, failed: new Set(), start: 0 };
   let root = null;
 
   function label(key) {
     return (loadProgress()[key] ? "✓ " : "") + course[key].label;
   }
 
-  function start(key) {
+  function start(key, opts = {}) {
     const lesson = course[key];
     if (!lesson) return;
+    if (window.learningPathApp) window.learningPathApp.hidePath();
     root = document.getElementById("course");
     document.getElementById("game-board").hidden = true;
     document.getElementById("lesson-rules").hidden = true;
     root.hidden = false;
 
     state.key = key;
+    state.pathNodeId = opts.pathNodeId || null;
     state.queue = lesson.steps.map((s, id) => ({ ...s, id }));
     state.total = state.queue.length;
     state.done = 0;
@@ -66,6 +68,15 @@
     state.firstTry = 0;
     state.failed = new Set();
     state.start = Date.now();
+
+    const banner = document.getElementById("active-lesson-banner");
+    if (banner) {
+      const node = state.pathNodeId && window.learningPathApp ? window.learningPathApp.getNode(state.pathNodeId) : null;
+      const title = opts.title || lesson.label;
+      banner.textContent = node ? `Einheit ${node.unitNumber} · 📘 ${title}` : `📘 ${title}`;
+      banner.hidden = false;
+    }
+
     progress();
     next();
   }
@@ -274,6 +285,14 @@
     const option = document.querySelector(`option[value="${PREFIX}${state.key}"]`);
     if (option) option.textContent = label(state.key);
 
+    if (window.learningPathApp) {
+      if (state.pathNodeId) {
+        window.learningPathApp.markNodeDone(state.pathNodeId, { best: pct });
+      } else {
+        window.learningPathApp.markCourseLessonDone(state.key, { best: pct });
+      }
+    }
+
     const secs = Math.round((Date.now() - state.start) / 1000);
     root.innerHTML = "";
     const card = h("section", "course-card course-done fade-slide-in");
@@ -286,15 +305,30 @@
     card.appendChild(stats);
 
     const actions = h("div", "course-actions");
-    actions.appendChild(button("btn-secondary", "Nochmal", () => start(state.key)));
-    const nextKey = keys[keys.indexOf(state.key) + 1];
-    if (nextKey) {
-      const go = button("btn-primary", "Nächste Lektion", () => {
-        const select = document.getElementById("lesson-select");
-        select.value = PREFIX + nextKey;
-        select.dispatchEvent(new Event("change"));
-      });
-      actions.appendChild(go);
+    if (window.learningPathApp) {
+      actions.appendChild(button("btn-secondary", "Zum Pfad", () => {
+        window.learningPathApp.openPath({ scrollToCurrent: true, autoSection: true });
+      }));
+    }
+    actions.appendChild(button("btn-secondary", "Nochmal", () => start(state.key, { pathNodeId: state.pathNodeId })));
+
+    const nextPathNode = state.pathNodeId && window.learningPathApp
+      ? window.learningPathApp.getNextNode(state.pathNodeId)
+      : null;
+    if (nextPathNode) {
+      actions.appendChild(button("btn-primary", "Nächste Lektion →", () => {
+        window.learningPathApp.startNode(nextPathNode.id);
+      }));
+    } else {
+      const nextKey = keys[keys.indexOf(state.key) + 1];
+      if (nextKey) {
+        const go = button("btn-primary", "Nächste Lektion", () => {
+          const select = document.getElementById("lesson-select");
+          select.value = PREFIX + nextKey;
+          select.dispatchEvent(new Event("change"));
+        });
+        actions.appendChild(go);
+      }
     }
     card.appendChild(actions);
     root.appendChild(card);
