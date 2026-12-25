@@ -97,6 +97,7 @@
         <div class="modal-content">
             <h2>Dein Lernstand</h2>
             <div class="stats">
+                <p>🗺️ <span id="stats-path">0</span> Pfad-Lektionen</p>
                 <p>📚 <span id="stats-words">0</span> Wörter geübt</p>
                 <p>📅 <span id="stats-due">0</span> heute fällig</p>
                 <p>🔁 <span id="stats-asked">0</span> Abfragen</p>
@@ -109,7 +110,7 @@
                 <input id="sync-key" type="password" autocomplete="current-password" placeholder="Server-Schlüssel" required>
                 <button type="submit" class="btn-primary">Speichern</button>
             </form>
-            <p class="stats-note">Der Lernstand liegt auf dem Server und wird mit /vocs geteilt. Dieser Browser hat eine Kopie, damit die App auch offline läuft. Export sichert den Stand als Datei, Import führt eine Datei mit dem Stand hier zusammen (pro Wort gilt der neuere Eintrag).</p>
+            <p class="stats-note">Vokabel-Lernstand, Lernpfad und Grammatik-Kurs liegen auf dem Server und werden mit /vocs geteilt. Dieser Browser hat eine Kopie, damit die App auch offline läuft. Export sichert alles als Datei, Import führt eine Datei mit dem Stand hier zusammen (der jeweils neuere Eintrag gilt).</p>
             <div class="modal-actions">
                 <button id="stats-export" class="btn-primary">Export</button>
                 <label class="btn-secondary stats-import">Import

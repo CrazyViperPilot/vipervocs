@@ -44,10 +44,12 @@
   }
 
   function loadCourseStore() {
+    if (typeof vocabStats !== "undefined") return vocabStats.courseProgress();
     try { return JSON.parse(localStorage.getItem(COURSE_STORE_KEY)) || {}; } catch (e) { return {}; }
   }
 
   function loadPathStore() {
+    if (typeof vocabStats !== "undefined") return { completed: vocabStats.pathProgress() };
     try {
       const data = JSON.parse(localStorage.getItem(STORE_KEY));
       if (data && typeof data.completed === "object") return data;
@@ -55,7 +57,7 @@
     return { completed: {} };
   }
 
-  function savePathStore(data) {
+  function savePathStoreFallback(data) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* storage blocked */ }
   }
 
@@ -63,10 +65,15 @@
     return new Date().toISOString().slice(0, 10);
   }
 
+  function isEntryDone(entry) {
+    return Boolean(entry && entry.done !== false);
+  }
+
   function isNodeDone(node, pathStore = loadPathStore(), courseStore = loadCourseStore()) {
     if (!node) return false;
-    if (pathStore.completed && pathStore.completed[node.id]) return true;
-    if (node.kind === "course" && courseStore[node.key]) return true;
+    const pEntry = pathStore.completed && pathStore.completed[node.id];
+    if (pEntry) return isEntryDone(pEntry);
+    if (node.kind === "course") return isEntryDone(courseStore[node.key]);
     return false;
   }
 
@@ -74,42 +81,104 @@
     const node = nodeById.get(nodeId);
     if (!node) return;
     const store = loadPathStore();
-    const prev = store.completed[nodeId] || {};
+    const prev = isEntryDone(store.completed[nodeId]) ? store.completed[nodeId] : {};
+    const now = Date.now();
+    const day = today();
     const next = {
       done: true,
-      last: today(),
-      best: typeof meta.best === "number" ? Math.max(meta.best, prev.best || 0) : prev.best,
-      errors: typeof meta.errors === "number" ? meta.errors : prev.errors,
+      last: day,
+      updated: now,
     };
-    store.completed[nodeId] = next;
-    savePathStore(store);
+    const best = typeof meta.best === "number"
+      ? Math.max(meta.best, typeof prev.best === "number" ? prev.best : 0)
+      : prev.best;
+    if (typeof best === "number") next.best = best;
+    const errors = typeof meta.errors === "number" ? meta.errors : prev.errors;
+    if (typeof errors === "number") next.errors = errors;
+
+    if (typeof vocabStats !== "undefined") {
+      vocabStats.setPath(nodeId, next);
+      if (node.kind === "course") {
+        const cs = vocabStats.courseProgress()[node.key];
+        if (!isEntryDone(cs)) {
+          vocabStats.setCourse(node.key, { done: true, last: day, updated: now, ...(typeof best === "number" ? { best } : {}) });
+        }
+      }
+    } else {
+      store.completed[nodeId] = next;
+      savePathStoreFallback(store);
+    }
+
+    if (node.kind === "course" && typeof window.refreshCourseLabels === "function") {
+      window.refreshCourseLabels();
+    }
   }
 
   function unmarkNodeDone(nodeId) {
     const node = nodeById.get(nodeId);
     if (!node) return;
-    const store = loadPathStore();
-    delete store.completed[nodeId];
-    savePathStore(store);
-    if (node.kind === "course") {
-      const cs = loadCourseStore();
-      if (cs[node.key]) {
-        delete cs[node.key];
-        try { localStorage.setItem(COURSE_STORE_KEY, JSON.stringify(cs)); } catch (e) { /* ignore */ }
+    const now = Date.now();
+    const day = today();
+    const tombstone = { done: false, last: day, updated: now };
+
+    if (typeof vocabStats !== "undefined") {
+      vocabStats.setPath(nodeId, tombstone);
+      if (node.kind === "course") {
+        vocabStats.setCourse(node.key, tombstone);
       }
-      const option = document.querySelector(`option[value="${COURSE_PREFIX}${node.key}"]`);
-      if (option && typeof courseLabel === "function") option.textContent = courseLabel(node.key);
+    } else {
+      const store = loadPathStore();
+      delete store.completed[nodeId];
+      savePathStoreFallback(store);
+      if (node.kind === "course") {
+        const cs = loadCourseStore();
+        if (cs[node.key]) {
+          delete cs[node.key];
+          try { localStorage.setItem(COURSE_STORE_KEY, JSON.stringify(cs)); } catch (e) { /* ignore */ }
+        }
+      }
+    }
+
+    if (node.kind === "course") {
+      if (typeof window.refreshCourseLabels === "function") {
+        window.refreshCourseLabels();
+      } else {
+        const option = document.querySelector(`option[value="${COURSE_PREFIX}${node.key}"]`);
+        if (option && typeof courseLabel === "function") option.textContent = courseLabel(node.key);
+      }
     }
   }
 
   function markVocabLessonDone(lessonKey, meta = {}) {
     const nodes = nodesByVocabKey.get(lessonKey) || [];
-    for (const n of nodes) markNodeDone(n.id, meta);
+    if (!nodes.length) return;
+    if (typeof vocabStats !== "undefined") {
+      const prevMap = vocabStats.pathProgress();
+      const now = Date.now();
+      const day = today();
+      const batch = nodes.map(n => {
+        const prev = isEntryDone(prevMap[n.id]) ? prevMap[n.id] : {};
+        const next = { done: true, last: day, updated: now };
+        const errors = typeof meta.errors === "number" ? meta.errors : prev.errors;
+        if (typeof errors === "number") next.errors = errors;
+        return [n.id, next];
+      });
+      vocabStats.setPathBatch(batch);
+    } else {
+      for (const n of nodes) markNodeDone(n.id, meta);
+    }
   }
 
   function markCourseLessonDone(courseKey, meta = {}) {
     const node = nodeByCourseKey.get(courseKey);
     if (node) markNodeDone(node.id, meta);
+  }
+
+  function summary() {
+    const pathStore = loadPathStore();
+    const courseStore = loadCourseStore();
+    const done = allNodes.filter(n => isNodeDone(n, pathStore, courseStore)).length;
+    return { done, total: allNodes.length };
   }
 
   function getCurrentNode(pathStore = loadPathStore(), courseStore = loadCourseStore()) {
@@ -137,7 +206,9 @@
     if (node.kind === "course") {
       const c = typeof course !== "undefined" ? course[node.key] : null;
       const steps = c ? c.steps.length : 0;
-      const saved = courseStore[node.key] || pathStore.completed[node.id];
+      const cSaved = isEntryDone(courseStore[node.key]) ? courseStore[node.key] : null;
+      const pSaved = isEntryDone(pathStore.completed[node.id]) ? pathStore.completed[node.id] : null;
+      const saved = cSaved || pSaved;
       const best = saved && typeof saved.best === "number" ? saved.best : null;
       return {
         badge: "📘 Grammatik-Kurs",
@@ -511,6 +582,7 @@
     markNodeDone,
     markVocabLessonDone,
     markCourseLessonDone,
+    summary,
     startNode,
     openPath,
     hidePath,

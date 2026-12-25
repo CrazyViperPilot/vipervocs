@@ -5,10 +5,10 @@ Läuft als PWA im Browser (auch offline) und als `/vocs`-Skill in Claude.
 
 ## Web-App
 
-- **🗺️ Lernpfad** (Standard): Geführter Pfad analog Duolingo in 5 Abschnitten (A1–B1), 25 Einheiten und 162 mundgerechten Lektionen durch den gesamten Inhalt (alle 122 Vokabel-Themen inkl. aufgeteilter Großlektionen + alle 22 Grammatik-Kurs-Lektionen). Fortschritt wird im Browser gespeichert, bereits gekonnte Lektionen lassen sich direkt abhaken.
+- **🗺️ Lernpfad** (Standard): Geführter Pfad analog Duolingo in 5 Abschnitten (A1–B1), 25 Einheiten und 162 mundgerechten Lektionen durch den gesamten Inhalt (alle 122 Vokabel-Themen inkl. aufgeteilter Großlektionen + alle 22 Grammatik-Kurs-Lektionen). Bereits gekonnte Lektionen lassen sich direkt abhaken; der Fortschritt wird im Browser gespeichert und mit dem Server synchronisiert.
 - **⚡ Schnellrunde**: 10 Paare über alle Lektionen. Zuerst die heute fälligen Wörter, dann ein paar neue aus den nächsten Lektionen.
 - **Lektionen**: 100+ Themen, teils mit Grammatik-Regeln unter den Karten.
-- **📘 Grammatik-Kurs**: 22 Lektionen in kleinen Schritten – *Verstehen* (eine Regel mit Beispielen), *Üben* (Form wählen oder eintippen, mit Leiste für ą ę ł …) und *Anwenden* (Satz aus Bausteinen bauen). Nach jeder Antwort kommt eine kurze Begründung, falsche Aufgaben kommen am Ende der Lektion wieder. Abgeschlossene Lektionen bekommen ein ✓ (gespeichert im Browser).
+- **📘 Grammatik-Kurs**: 22 Lektionen in kleinen Schritten – *Verstehen* (eine Regel mit Beispielen), *Üben* (Form wählen oder eintippen, mit Leiste für ą ę ł …) und *Anwenden* (Satz aus Bausteinen bauen). Nach jeder Antwort kommt eine kurze Begründung, falsche Aufgaben kommen am Ende der Lektion wieder. Abgeschlossene Lektionen bekommen ein ✓ (gespeichert im Browser und per Server-Sync).
 - Matching-Spiel mit 5 Paaren. Gelöste Paare werden an Ort und Stelle ersetzt; falsch zugeordnete Wörter kommen 2 Paare später wieder und müssen fehlerfrei gelöst werden.
 - 🔊 liest das polnische Wort beim Treffer vor (Browser-Sprachausgabe, `pl-PL`).
 - Die zuletzt gewählte Lektion wird gemerkt.
@@ -21,8 +21,8 @@ Leitner-System (`js/srs.js`, gemeinsam für App und Skill): pro Wort ein Fach 0�
 Richtig → ein Fach höher, wieder fällig nach 1, 2, 4, 8, 16, 32 Tagen; falsch → Fach 0, sofort wieder fällig.
 In der App zählt pro Runde nur der erste Versuch je Wort.
 
-Der Lernstand liegt auf dem Server (`api/stats.php` → `api/data/stats.json`, mit täglichem Backup der letzten 14 Tage).
-App und /vocs schicken ihren Stand dorthin, der Server führt zusammen (pro Wort gilt der neuere Eintrag) und gibt das Ergebnis zurück.
+Der gesamte Lernstand (Vokabeln, Lernpfad und Grammatik-Kurs) liegt auf dem Server (`api/stats.php` → `api/data/stats.json`, mit täglichem Backup der letzten 14 Tage).
+App und /vocs schicken ihren Stand dorthin, der Server führt zusammen (pro Wort bzw. Lektion gilt der neuere Eintrag) und gibt das Ergebnis zurück.
 
 - **App:** Beim ersten Start im 📊-Dialog den Server-Schlüssel eingeben. Danach synchronisiert sie beim Start, wenige Sekunden nach jeder Antwort und beim Schließen. Offline übt sie mit der Kopie im Browser weiter.
 - **/vocs:** liest den Schlüssel aus `$VOCS_KEY` oder `.claude/skills/vocs/.key` (nicht im Repo). Ist der Server nicht erreichbar, landet der Stand in `progress/stats.json` und wird beim nächsten Mal auf den Server übernommen.

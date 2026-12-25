@@ -170,7 +170,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const statsModal = document.getElementById("stats-modal");
   const statsImport = document.getElementById("stats-import");
 
+  function refreshProgressUi() {
+    if (typeof window.refreshCourseLabels === "function") window.refreshCourseLabels();
+    const pv = document.getElementById("path-view");
+    if (pv && !pv.hidden && window.learningPathApp) window.learningPathApp.render();
+  }
+
   function renderStats() {
+    const pathEl = document.getElementById("stats-path");
+    if (pathEl && window.learningPathApp) {
+      const ps = window.learningPathApp.summary();
+      pathEl.textContent = `${ps.done} / ${ps.total}`;
+    }
     const s = vocabStats.summary(window.allVocabPairs().length);
     document.getElementById("stats-words").textContent = `${s.words} / ${s.total}`;
     document.getElementById("stats-due").textContent = s.dueToday;
@@ -212,6 +223,7 @@ document.addEventListener("DOMContentLoaded", () => {
     await vocabStats.sync();
     renderStats();
     renderSync();
+    refreshProgressUi();
   });
 
   document.getElementById("stats-open").addEventListener("click", async () => {
@@ -221,6 +233,7 @@ document.addEventListener("DOMContentLoaded", () => {
     await vocabStats.sync();
     renderStats();
     renderSync();
+    refreshProgressUi();
   });
   document.getElementById("stats-close").addEventListener("click", () => statsModal.close());
   document.getElementById("stats-export").addEventListener("click", () => vocabStats.exportFile());
@@ -230,19 +243,16 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       await vocabStats.importFile(file);
       renderStats();
-      const pv = document.getElementById("path-view");
-      if (pv && !pv.hidden && window.learningPathApp) window.learningPathApp.render();
+      refreshProgressUi();
+      vocabStats.scheduleSync();
     } catch (e) {
       document.getElementById("stats-weakest").textContent = `Import fehlgeschlagen: ${e.message}`;
     }
     statsImport.value = "";
   });
 
-  // Sync stats in the background and refresh the learning path if visible.
-  vocabStats.sync().then(() => {
-    const pv = document.getElementById("path-view");
-    if (pv && !pv.hidden && window.learningPathApp) window.learningPathApp.render();
-  });
+  // Sync stats in the background and refresh the learning path & course checkmarks.
+  vocabStats.sync().then(refreshProgressUi);
 
   // Send what is still pending when the app goes to the background.
   document.addEventListener("visibilitychange", () => {

@@ -12,10 +12,20 @@
   const tokens = s => s.split(/\s+/).map(t => t.replace(/[.,!?;:…„“"()]/g, "")).filter(Boolean);
 
   function loadProgress() {
+    if (typeof vocabStats !== "undefined") return vocabStats.courseProgress();
     try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; }
   }
-  function saveProgress(p) {
-    try { localStorage.setItem(STORE, JSON.stringify(p)); } catch (e) { /* not remembered */ }
+  function isCompleted(entry) {
+    return Boolean(entry && entry.done !== false);
+  }
+  function saveEntry(key, entry) {
+    if (typeof vocabStats !== "undefined") {
+      vocabStats.setCourse(key, entry);
+      return;
+    }
+    const all = loadProgress();
+    all[key] = entry;
+    try { localStorage.setItem(STORE, JSON.stringify(all)); } catch (e) { /* not remembered */ }
   }
 
   function shuffled(list) {
@@ -47,7 +57,14 @@
   let root = null;
 
   function label(key) {
-    return (loadProgress()[key] ? "✓ " : "") + course[key].label;
+    return (isCompleted(loadProgress()[key]) ? "✓ " : "") + course[key].label;
+  }
+
+  function refreshLabels() {
+    for (const key of Object.keys(course)) {
+      const option = document.querySelector(`option[value="${PREFIX}${key}"]`);
+      if (option) option.textContent = label(key);
+    }
   }
 
   function start(key, opts = {}) {
@@ -279,9 +296,9 @@
     const keys = Object.keys(course);
     const pct = state.exercises ? Math.round((state.firstTry / state.exercises) * 100) : 100;
     const all = loadProgress();
-    const prev = all[state.key];
-    all[state.key] = { best: Math.max(pct, prev ? prev.best : 0), last: new Date().toISOString().slice(0, 10) };
-    saveProgress(all);
+    const prev = isCompleted(all[state.key]) ? all[state.key] : null;
+    const best = Math.max(pct, prev && typeof prev.best === "number" ? prev.best : 0);
+    saveEntry(state.key, { done: true, best, last: new Date().toISOString().slice(0, 10), updated: Date.now() });
     const option = document.querySelector(`option[value="${PREFIX}${state.key}"]`);
     if (option) option.textContent = label(state.key);
 
@@ -301,7 +318,7 @@
     const stats = h("div", "stats");
     stats.appendChild(h("p", null, `✅ ${state.firstTry} von ${state.exercises} Übungen beim ersten Versuch richtig (${pct} %)`));
     stats.appendChild(h("p", null, `⏱ Zeit: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`));
-    if (prev) stats.appendChild(h("p", null, `🏅 Bisher bestes Ergebnis: ${Math.max(pct, prev.best)} %`));
+    if (prev && typeof prev.best === "number") stats.appendChild(h("p", null, `🏅 Bisher bestes Ergebnis: ${best} %`));
     card.appendChild(stats);
 
     const actions = h("div", "course-actions");
@@ -337,4 +354,5 @@
   window.COURSE_PREFIX = PREFIX;
   window.startCourse = start;
   window.courseLabel = label;
+  window.refreshCourseLabels = refreshLabels;
 })();
